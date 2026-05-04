@@ -1,6 +1,6 @@
 {
 	"name": "hevy-mcp",
-	"version": "1.23.3",
+	"version": "1.23.4",
 	"description": "A Model Context Protocol (MCP) server implementation that interfaces with the Hevy fitness tracking app and its API.",
 	"keywords": [
 		"api",
@@ -39,6 +39,7 @@
 		"test": "node --env-file .env node_modules/vitest/vitest.mjs --run",
 		"openapi": "node ./scripts/openapi-spec.js",
 		"build": "tsdown",
+		"prepare": "npm run build",
 		"build:client": "kubb generate",
 		"start": "node --env-file .env dist/cli.mjs",
 		"dev": "tsx watch --env-file .env --clear-screen=false src/cli.ts",

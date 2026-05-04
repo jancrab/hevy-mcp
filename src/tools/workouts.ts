@@ -23,6 +23,29 @@ import {
 import type { InferToolParams } from "../utils/tool-helpers.js";
 
 /**
+ * Normalize a UTC timestamp on the way out to the Hevy API.
+ *
+ * The Hevy REST API rejects the equivalent `+00:00` offset suffix and only
+ * accepts the strict `Z` form. Callers (e.g. LLMs producing JSON) sometimes
+ * emit either; this normalization saves them from having to know the
+ * difference. Both forms denote the same instant in UTC.
+ */
+function normalizeTimestamp(value: string): string {
+	return value.replace(/\+00:00$/, "Z");
+}
+
+/**
+ * Normalize an exercise `notes` value on the way out to the Hevy API.
+ *
+ * Empty-string notes are rejected by the API; `null` is required to mean
+ * "no notes." Callers may produce either; collapse both forms here.
+ */
+function normalizeNotes(value: string | null | undefined): string | null {
+	if (value === undefined || value === null || value === "") return null;
+	return value;
+}
+
+/**
  * Register all workout-related tools with the MCP server
  */
 export function registerWorkoutTools(
@@ -152,8 +175,12 @@ export function registerWorkoutTools(
 	const createWorkoutSchema = {
 		title: z.string().min(1),
 		description: z.string().optional().nullable(),
-		startTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
-		endTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
+		startTime: z
+			.string()
+			.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|\+00:00)$/),
+		endTime: z
+			.string()
+			.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|\+00:00)$/),
 		isPrivate: z.boolean().default(false),
 		exercises: z.preprocess(
 			parseJsonArray,
@@ -199,14 +226,14 @@ export function registerWorkoutTools(
 			const workoutPayload: NonNullable<PostWorkoutsRequestBody["workout"]> = {
 				title,
 				description: description ?? null,
-				start_time: startTime,
-				end_time: endTime,
+				start_time: normalizeTimestamp(startTime),
+				end_time: normalizeTimestamp(endTime),
 				is_private: isPrivate,
 				exercises: exercises.map(
 					(exercise): PostWorkoutsRequestExercise => ({
 						exercise_template_id: exercise.exerciseTemplateId,
 						superset_id: exercise.supersetId ?? null,
-						notes: exercise.notes ?? null,
+						notes: normalizeNotes(exercise.notes),
 						sets: exercise.sets.map((set) => ({
 							type: set.type as PostWorkoutsRequestSetTypeEnumKey,
 							weight_kg: set.weight ?? set.weightKg ?? null,
@@ -243,8 +270,12 @@ export function registerWorkoutTools(
 		workoutId: z.string().min(1),
 		title: z.string().min(1),
 		description: z.string().optional().nullable(),
-		startTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
-		endTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
+		startTime: z
+			.string()
+			.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|\+00:00)$/),
+		endTime: z
+			.string()
+			.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|\+00:00)$/),
 		isPrivate: z.boolean().default(false),
 		exercises: z.preprocess(
 			parseJsonArray,
@@ -297,14 +328,14 @@ export function registerWorkoutTools(
 			const workoutPayload: NonNullable<PostWorkoutsRequestBody["workout"]> = {
 				title,
 				description: description ?? null,
-				start_time: startTime,
-				end_time: endTime,
+				start_time: normalizeTimestamp(startTime),
+				end_time: normalizeTimestamp(endTime),
 				is_private: isPrivate,
 				exercises: exercises.map(
 					(exercise): PostWorkoutsRequestExercise => ({
 						exercise_template_id: exercise.exerciseTemplateId,
 						superset_id: exercise.supersetId ?? null,
-						notes: exercise.notes ?? null,
+						notes: normalizeNotes(exercise.notes),
 						sets: exercise.sets.map((set) => ({
 							type: set.type as PostWorkoutsRequestSetTypeEnumKey,
 							weight_kg: set.weight ?? set.weightKg ?? null,

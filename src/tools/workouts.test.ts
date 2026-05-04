@@ -307,4 +307,151 @@ describe("registerWorkoutTools", () => {
 			},
 		});
 	});
+
+	it("create-workout normalizes +00:00 timestamps to Z and empty notes to null", async () => {
+		const { server, tool } = createMockServer();
+		const createResult: Workout = {
+			id: "created-id",
+			title: "Normalized Workout",
+			description: undefined,
+			start_time: "2025-03-27T07:00:00Z",
+			end_time: "2025-03-27T08:00:00Z",
+			created_at: "2025-03-27T07:00:00Z",
+			updated_at: "2025-03-27T07:00:00Z",
+			exercises: [],
+		};
+		const createWorkout = vi.fn().mockResolvedValue(createResult);
+		const hevyClient = { createWorkout } as unknown as HevyClient;
+
+		registerWorkoutTools(server, hevyClient);
+		const { handler } = getToolRegistration(tool, "create-workout");
+
+		const args = {
+			title: "Normalized Workout",
+			description: null,
+			startTime: "2025-03-27T07:00:00+00:00",
+			endTime: "2025-03-27T08:00:00+00:00",
+			isPrivate: false,
+			exercises: [
+				{
+					exerciseTemplateId: "template-id",
+					supersetId: null,
+					notes: "",
+					sets: [
+						{
+							type: "normal" as const,
+							weightKg: 60,
+							reps: 5,
+						},
+					],
+				},
+			],
+		};
+
+		await handler(args as Record<string, unknown>);
+
+		expect(createWorkout).toHaveBeenCalledTimes(1);
+		const [callArg] = createWorkout.mock.calls[0] ?? [];
+		expect(callArg?.workout?.start_time).toBe("2025-03-27T07:00:00Z");
+		expect(callArg?.workout?.end_time).toBe("2025-03-27T08:00:00Z");
+		expect(callArg?.workout?.exercises?.[0]?.notes).toBeNull();
+	});
+
+	it("update-workout normalizes +00:00 timestamps to Z and empty notes to null", async () => {
+		const { server, tool } = createMockServer();
+		const updateResult: Workout = {
+			id: "workout-id",
+			title: "Updated Workout",
+			description: undefined,
+			start_time: "2025-03-27T07:00:00Z",
+			end_time: "2025-03-27T08:00:00Z",
+			created_at: "2025-03-27T07:00:00Z",
+			updated_at: "2025-03-27T07:30:00Z",
+			exercises: [],
+		};
+		const updateWorkout = vi.fn().mockResolvedValue(updateResult);
+		const hevyClient = { updateWorkout } as unknown as HevyClient;
+
+		registerWorkoutTools(server, hevyClient);
+		const { handler } = getToolRegistration(tool, "update-workout");
+
+		const args = {
+			workoutId: "workout-id",
+			title: "Updated Workout",
+			description: null,
+			startTime: "2025-03-27T07:00:00+00:00",
+			endTime: "2025-03-27T08:00:00+00:00",
+			isPrivate: false,
+			exercises: [
+				{
+					exerciseTemplateId: "template-id",
+					supersetId: null,
+					notes: "",
+					sets: [
+						{
+							type: "normal" as const,
+							weightKg: 60,
+							reps: 5,
+						},
+					],
+				},
+			],
+		};
+
+		await handler(args as Record<string, unknown>);
+
+		expect(updateWorkout).toHaveBeenCalledTimes(1);
+		const [, secondArg] = updateWorkout.mock.calls[0] ?? [];
+		expect(secondArg?.workout?.start_time).toBe("2025-03-27T07:00:00Z");
+		expect(secondArg?.workout?.end_time).toBe("2025-03-27T08:00:00Z");
+		expect(secondArg?.workout?.exercises?.[0]?.notes).toBeNull();
+	});
+
+	it("create-workout preserves Z timestamps and non-empty notes unchanged", async () => {
+		const { server, tool } = createMockServer();
+		const createResult: Workout = {
+			id: "created-id",
+			title: "Unchanged Workout",
+			description: undefined,
+			start_time: "2025-03-27T07:00:00Z",
+			end_time: "2025-03-27T08:00:00Z",
+			created_at: "2025-03-27T07:00:00Z",
+			updated_at: "2025-03-27T07:00:00Z",
+			exercises: [],
+		};
+		const createWorkout = vi.fn().mockResolvedValue(createResult);
+		const hevyClient = { createWorkout } as unknown as HevyClient;
+
+		registerWorkoutTools(server, hevyClient);
+		const { handler } = getToolRegistration(tool, "create-workout");
+
+		const args = {
+			title: "Unchanged Workout",
+			description: null,
+			startTime: "2025-03-27T07:00:00Z",
+			endTime: "2025-03-27T08:00:00Z",
+			isPrivate: false,
+			exercises: [
+				{
+					exerciseTemplateId: "template-id",
+					supersetId: null,
+					notes: "Felt strong today",
+					sets: [
+						{
+							type: "normal" as const,
+							weightKg: 60,
+							reps: 5,
+						},
+					],
+				},
+			],
+		};
+
+		await handler(args as Record<string, unknown>);
+
+		const [callArg] = createWorkout.mock.calls[0] ?? [];
+		expect(callArg?.workout?.start_time).toBe("2025-03-27T07:00:00Z");
+		expect(callArg?.workout?.end_time).toBe("2025-03-27T08:00:00Z");
+		expect(callArg?.workout?.exercises?.[0]?.notes).toBe("Felt strong today");
+	});
 });
